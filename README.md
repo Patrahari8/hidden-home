@@ -8,6 +8,8 @@ A 3D scavenger hunt in your browser. Five things are hidden somewhere in a three
 - 5 things to find, picked at random from 10, hiding in new places every game
 - Checklist in the top-left corner, timer and current room in the top-right
 - Press **H** for a hint that tells you which floor one thing is on
+- Realistic look: brick, wood, marble and tile textures, real windows with daylight, soft shadows and ambient occlusion
+- Graphics button on the start screen (High / Medium / Low) for slower computers and phones
 
 ## Controls
 
