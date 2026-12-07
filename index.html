@@ -1,0 +1,1000 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Hidden Home</title>
+<meta name="description" content="Explore a 3D house, floor by floor, and find the 5 hidden things.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🏠</text></svg>">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; overflow: hidden; background: #a8d8f0; font-family: "Segoe UI", system-ui, -apple-system, sans-serif; color: #2b2118; }
+  canvas { display: block; touch-action: none; }
+  .hidden { display: none !important; }
+
+  .overlay { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; padding: 20px; background: rgba(20, 14, 8, 0.35); z-index: 10; }
+  .card { background: #fffaf2; border-radius: 22px; padding: 34px 38px; max-width: 520px; width: 100%; text-align: center; box-shadow: 0 20px 60px rgba(0,0,0,.35); }
+  .card h1 { font-size: clamp(34px, 7vw, 52px); color: #b5573c; letter-spacing: .02em; }
+  .card h2 { font-size: 32px; color: #b5573c; margin-bottom: 6px; }
+  .card p { line-height: 1.6; margin: 12px 0; color: #5a4a3a; }
+  .keys { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; text-align: left; margin: 18px auto 22px; max-width: 360px; font-size: 14px; color: #5a4a3a; }
+  kbd { background: #efe4d3; border-radius: 6px; padding: 2px 7px; font-family: inherit; font-size: 13px; border-bottom: 2px solid #d6c4a8; white-space: nowrap; }
+  .btn { font: inherit; font-size: 18px; font-weight: 600; padding: 14px 40px; border: 0; border-radius: 40px; background: #b5573c; color: #fff; cursor: pointer; box-shadow: 0 6px 0 #8a3f2a; transition: transform .1s; }
+  .btn:active { transform: translateY(3px); box-shadow: 0 3px 0 #8a3f2a; }
+  .small { font-size: 13px; opacity: .7; margin-top: 14px; }
+
+  #hud { position: fixed; inset: 0; pointer-events: none; z-index: 5; }
+  #list { position: absolute; top: 14px; left: 14px; background: rgba(255, 250, 242, .92); border-radius: 16px; padding: 14px 16px; min-width: 220px; box-shadow: 0 6px 20px rgba(0,0,0,.2); }
+  #list .lt { font-weight: 700; font-size: 14px; letter-spacing: .06em; text-transform: uppercase; color: #b5573c; display: flex; justify-content: space-between; gap: 16px; margin-bottom: 8px; }
+  #items { list-style: none; }
+  #items li { display: flex; align-items: center; gap: 10px; padding: 5px 0; font-size: 16px; transition: opacity .3s; }
+  #items li .em { font-size: 22px; width: 28px; text-align: center; }
+  #items li .fl { font-size: 11px; color: #8a7a68; display: block; }
+  #items li.done { opacity: .45; text-decoration: line-through; }
+  #items li.done .check { color: #2e9d55; }
+  #items li .check { margin-left: auto; font-weight: 700; color: #ccc; }
+  #topright { position: absolute; top: 14px; right: 14px; background: rgba(255, 250, 242, .92); border-radius: 16px; padding: 10px 16px; text-align: right; box-shadow: 0 6px 20px rgba(0,0,0,.2); }
+  #timer { font-size: 24px; font-weight: 700; font-variant-numeric: tabular-nums; color: #2b2118; }
+  #where { font-size: 13px; color: #6b5a48; }
+  #cross { position: absolute; left: 50%; top: 50%; width: 8px; height: 8px; margin: -4px 0 0 -4px; border-radius: 50%; background: rgba(255,255,255,.9); box-shadow: 0 0 0 2px rgba(0,0,0,.35); }
+  #toast { position: absolute; left: 50%; bottom: 70px; transform: translateX(-50%); background: rgba(43, 33, 24, .88); color: #fff; padding: 12px 22px; border-radius: 30px; font-size: 17px; opacity: 0; transition: opacity .3s; white-space: nowrap; }
+  #toast.show { opacity: 1; }
+  #help { position: absolute; bottom: 14px; width: 100%; text-align: center; font-size: 13px; color: #fff; text-shadow: 0 1px 3px rgba(0,0,0,.8); }
+  #nearby { position: absolute; left: 50%; top: calc(50% + 26px); transform: translateX(-50%); color: #fff; font-size: 14px; text-shadow: 0 1px 3px rgba(0,0,0,.9); }
+  #joy { position: absolute; width: 110px; height: 110px; border-radius: 50%; border: 2px solid rgba(255,255,255,.6); background: rgba(255,255,255,.12); transform: translate(-50%, -50%); }
+  #joy::after { content: ""; position: absolute; left: 50%; top: 50%; width: 44px; height: 44px; margin: -22px 0 0 -22px; border-radius: 50%; background: rgba(255,255,255,.55); transform: translate(var(--jx, 0px), var(--jy, 0px)); }
+  #hintBtn { pointer-events: auto; position: absolute; right: 14px; top: 92px; font: inherit; font-size: 13px; font-weight: 600; border: 0; border-radius: 20px; padding: 8px 14px; background: rgba(255, 250, 242, .92); color: #b5573c; cursor: pointer; box-shadow: 0 4px 14px rgba(0,0,0,.2); }
+  @media (max-width: 600px) {
+    #list { min-width: 0; padding: 10px 12px; }
+    #items li { font-size: 13px; padding: 3px 0; }
+    #items li .em { font-size: 18px; width: 22px; }
+    #timer { font-size: 18px; }
+  }
+</style>
+<script type="importmap">
+{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js" } }
+</script>
+</head>
+<body>
+
+<div id="hud" class="hidden">
+  <div id="list">
+    <div class="lt"><span>Find these</span><span id="count">0/5</span></div>
+    <ul id="items"></ul>
+  </div>
+  <div id="topright">
+    <div id="timer">0:00</div>
+    <div id="where">Ground floor</div>
+  </div>
+  <button id="hintBtn">💡 Hint (H)</button>
+  <div id="cross"></div>
+  <div id="nearby"></div>
+  <div id="toast"></div>
+  <div id="help">WASD / ↑↓ walk · ←→ turn · mouse to look · Shift run · E / click to pick up · H hint · Esc pause</div>
+  <div id="joy" class="hidden"></div>
+</div>
+
+<div id="start" class="overlay">
+  <div class="card">
+    <h1>🏠 Hidden Home</h1>
+    <p>Five things are hidden somewhere in this house, from the kitchen to the attic. Explore every room on every floor and find them all.</p>
+    <div class="keys" id="keysDesktop">
+      <kbd>Mouse</kbd><span>look around</span>
+      <kbd>W A S D</kbd><span>walk</span>
+      <kbd>↑ ↓ ← →</kbd><span>walk and turn</span>
+      <kbd>Shift</kbd><span>run</span>
+      <kbd>E / Click</kbd><span>pick up (or just walk up to it)</span>
+      <kbd>H</kbd><span>hint: which floor an item is on</span>
+    </div>
+    <div class="keys hidden" id="keysTouch">
+      <kbd>Left side</kbd><span>drag to walk</span>
+      <kbd>Right side</kbd><span>drag to look around</span>
+      <kbd>Walk up</kbd><span>to an item to pick it up</span>
+    </div>
+    <button class="btn" id="startBtn">Enter the house</button>
+    <p class="small" id="bestLine"></p>
+  </div>
+</div>
+
+<div id="pause" class="overlay hidden">
+  <div class="card">
+    <h2>Paused</h2>
+    <p>Take a breath. The things are not going anywhere.</p>
+    <button class="btn" id="resumeBtn">Resume</button>
+  </div>
+</div>
+
+<div id="win" class="overlay hidden">
+  <div class="card">
+    <h2>🎉 You found everything!</h2>
+    <p id="winText"></p>
+    <button class="btn" id="againBtn">Play again</button>
+    <p class="small">The things hide in new places every game.</p>
+  </div>
+</div>
+
+<script type="module">
+import * as THREE from "three";
+
+// ================= basics =================
+const FH = 3.2;                       // height of one floor
+const FLOOR_NAMES = ["Ground floor", "First floor", "Second floor"];
+const $ = id => document.getElementById(id);
+const isTouch = window.matchMedia("(pointer: coarse)").matches;
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0xa8d8f0);
+scene.fog = new THREE.Fog(0xa8d8f0, 45, 140);
+
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.setSize(window.innerWidth, window.innerHeight);
+document.body.prepend(renderer.domElement);
+const canvas = renderer.domElement;
+
+const camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerHeight, 0.05, 400);
+camera.rotation.order = "YXZ";
+
+scene.add(new THREE.HemisphereLight(0xffffff, 0xd6cab8, 1.25));
+scene.add(new THREE.AmbientLight(0xffffff, 0.45));
+const sun = new THREE.DirectionalLight(0xfff4e0, 1.3);
+sun.position.set(25, 45, 18);
+scene.add(sun);
+
+window.addEventListener("resize", () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+});
+
+// ================= building helpers =================
+const materials = new Map();
+function mat(color, emissive = 0) {
+  const key = color + ":" + emissive;
+  if (!materials.has(key)) materials.set(key, new THREE.MeshLambertMaterial({ color, emissive }));
+  return materials.get(key);
+}
+
+const colliders = [];   // solid boxes the player cannot walk through
+const surfaces = [];    // walkable areas with a height function
+const rooms = [];       // named areas for the "where am I" label
+
+function box(x1, x2, y1, y2, z1, z2, color, { collide = true, emissive = 0 } = {}) {
+  const mesh = new THREE.Mesh(new THREE.BoxGeometry(x2 - x1, y2 - y1, z2 - z1), mat(color, emissive));
+  mesh.position.set((x1 + x2) / 2, (y1 + y2) / 2, (z1 + z2) / 2);
+  scene.add(mesh);
+  if (collide) colliders.push({ x1, x2, y1, y2, z1, z2 });
+  return mesh;
+}
+
+function cyl(x, y, z, radiusTop, radiusBottom, height, color, emissive = 0) {
+  const mesh = new THREE.Mesh(new THREE.CylinderGeometry(radiusTop, radiusBottom, height, 20), mat(color, emissive));
+  mesh.position.set(x, y + height / 2, z);
+  scene.add(mesh);
+  return mesh;
+}
+
+function ball(x, y, z, radius, color, emissive = 0) {
+  const mesh = new THREE.Mesh(new THREE.SphereGeometry(radius, 20, 14), mat(color, emissive));
+  mesh.position.set(x, y, z);
+  scene.add(mesh);
+  return mesh;
+}
+
+// furniture block: centre (cx, cz), size w × d, height h, raised by y0 above the floor
+function F(floor, cx, cz, w, d, h, color, y0 = 0, collide = true) {
+  const fy = floor * FH;
+  return box(cx - w / 2, cx + w / 2, fy + y0, fy + y0 + h, cz - d / 2, cz + d / 2, color, { collide });
+}
+
+const WALL_COLORS = [0xf1e6d6, 0xe1ebf3, 0xeee3f2];
+const DOOR_HALF = 0.65, DOOR_TOP = 2.3;
+
+// interior wall running along x at a fixed z, with door gaps centred at `doors`
+function wallX(z, x1, x2, floor, doors = []) {
+  const c = WALL_COLORS[floor], y1 = floor * FH, y2 = y1 + FH;
+  let cur = x1;
+  for (const d of [...doors].sort((a, b) => a - b)) {
+    if (d - DOOR_HALF > cur) box(cur, d - DOOR_HALF, y1, y2, z - 0.1, z + 0.1, c);
+    box(d - DOOR_HALF, d + DOOR_HALF, y1 + DOOR_TOP, y2, z - 0.1, z + 0.1, c, { collide: false });
+    box(d - DOOR_HALF - 0.06, d - DOOR_HALF, y1, y1 + DOOR_TOP, z - 0.13, z + 0.13, 0x8b5a2b, { collide: false });
+    box(d + DOOR_HALF, d + DOOR_HALF + 0.06, y1, y1 + DOOR_TOP, z - 0.13, z + 0.13, 0x8b5a2b, { collide: false });
+    cur = d + DOOR_HALF;
+  }
+  if (x2 > cur) box(cur, x2, y1, y2, z - 0.1, z + 0.1, c);
+}
+
+// interior wall running along z at a fixed x
+function wallZ(x, z1, z2, floor, doors = []) {
+  const c = WALL_COLORS[floor], y1 = floor * FH, y2 = y1 + FH;
+  let cur = z1;
+  for (const d of [...doors].sort((a, b) => a - b)) {
+    if (d - DOOR_HALF > cur) box(x - 0.1, x + 0.1, y1, y2, cur, d - DOOR_HALF, c);
+    box(x - 0.1, x + 0.1, y1 + DOOR_TOP, y2, d - DOOR_HALF, d + DOOR_HALF, c, { collide: false });
+    box(x - 0.13, x + 0.13, y1, y1 + DOOR_TOP, d - DOOR_HALF - 0.06, d - DOOR_HALF, 0x8b5a2b, { collide: false });
+    box(x - 0.13, x + 0.13, y1, y1 + DOOR_TOP, d + DOOR_HALF, d + DOOR_HALF + 0.06, 0x8b5a2b, { collide: false });
+    cur = d + DOOR_HALF;
+  }
+  if (z2 > cur) box(x - 0.1, x + 0.1, y1, y2, cur, z2, c);
+}
+
+function room(name, floor, x1, x2, z1, z2, floorColor, { light = true, plane = true } = {}) {
+  rooms.push({ name, floor, x1, x2, z1, z2 });
+  const fy = floor * FH;
+  if (plane) box(x1, x2, fy, fy + 0.02, z1, z2, floorColor, { collide: false });
+  if (light) {
+    const cx = (x1 + x2) / 2, cz = (z1 + z2) / 2;
+    const lamp = new THREE.PointLight(0xffe6c4, 9, 13, 1.5);
+    lamp.position.set(cx, fy + 2.6, cz);
+    scene.add(lamp);
+    ball(cx, fy + 2.9, cz, 0.22, 0xfff6dd, 0xfff0c0);
+    cyl(cx, fy + 2.95, cz, 0.02, 0.02, 0.25, 0x555555);
+  }
+}
+
+// floor slab with an optional rectangular stair hole
+function slab(floor, hole) {
+  const fy = floor * FH;
+  let pieces = [{ x1: -12, x2: 12, z1: -8, z2: 8 }];
+  if (hole) {
+    pieces = [
+      { x1: -12, x2: hole.x1, z1: -8, z2: 8 },
+      { x1: hole.x2, x2: 12, z1: -8, z2: 8 },
+      { x1: hole.x1, x2: hole.x2, z1: -8, z2: hole.z1 },
+      { x1: hole.x1, x2: hole.x2, z1: hole.z2, z2: 8 },
+    ].filter(p => p.x2 - p.x1 > 0.01 && p.z2 - p.z1 > 0.01);
+  }
+  for (const p of pieces) {
+    box(p.x1, p.x2, fy - 0.2, fy, p.z1, p.z2, 0xd3cabc, { collide: false });
+    surfaces.push({ ...p, h: () => fy });
+  }
+}
+
+// ================= the house =================
+// Footprint: x from -12 to 12, z from -8 to 8. Stairs live in the east block (x 7.5 .. 12, z -8 .. 0).
+slab(0);
+slab(1, { x1: 7.5, x2: 12, z1: -5, z2: 0 });
+slab(2, { x1: 7.5, x2: 9.7, z1: -5, z2: 0 });
+box(-12.2, 12.2, 3 * FH - 0.2, 3 * FH + 0.1, -8.2, 8.2, 0xd3cabc, { collide: false }); // top ceiling
+
+// outside walls
+const EXT = 0xe9d4b8;
+box(-12.2, -12, -0.2, 3 * FH, -8.2, 8.2, EXT);
+box(12, 12.2, -0.2, 3 * FH, -8.2, 8.2, EXT);
+box(-12, 12, -0.2, 3 * FH, -8.2, -8, EXT);
+box(-12, 12, -0.2, 3 * FH, 8, 8.2, EXT);
+
+// windows (glow through both sides of the outside wall)
+for (let f = 0; f < 3; f++) {
+  const fy = f * FH;
+  for (const x of [-8, -1, 4]) {
+    box(x - 0.8, x + 0.8, fy + 1.0, fy + 2.2, -8.25, -7.95, 0xbfe6ff, { collide: false, emissive: 0x5d9cc4 });
+    box(x - 0.8, x + 0.8, fy + 1.0, fy + 2.2, 7.95, 8.25, 0xbfe6ff, { collide: false, emissive: 0x5d9cc4 });
+  }
+  for (const z of [-5, 5]) box(-12.25, -11.95, fy + 1.0, fy + 2.2, z - 0.8, z + 0.8, 0xbfe6ff, { collide: false, emissive: 0x5d9cc4 });
+  box(11.95, 12.25, fy + 1.0, fy + 2.2, 4.2, 5.8, 0xbfe6ff, { collide: false, emissive: 0x5d9cc4 });
+}
+// front door (decorative, on the kitchen / entrance side)
+box(9.4, 10.6, 0, 2.3, 7.95, 8.3, 0x7a4524, { collide: false });
+ball(10.4, 1.15, 8.32, 0.06, 0xffc83d, 0x553300);
+
+// roof
+const roof = new THREE.Mesh(new THREE.ConeGeometry(1, 1, 4, 1), mat(0xa0452e));
+roof.rotation.y = Math.PI / 4;
+roof.scale.set(12.9 * Math.SQRT2, 4.2, 8.9 * Math.SQRT2);
+roof.position.y = 3 * FH + 0.1 + 2.1;
+scene.add(roof);
+box(1, 2.2, 3 * FH, 3 * FH + 4.2, -3, -1.8, 0x8a3f2a, { collide: false }); // chimney
+
+// garden
+const grass = new THREE.Mesh(new THREE.PlaneGeometry(400, 400), mat(0x7cc46a));
+grass.rotation.x = -Math.PI / 2;
+grass.position.y = -0.21;
+scene.add(grass);
+box(9.2, 10.8, -0.21, -0.19, 8.2, 18, 0xd8c7a6, { collide: false }); // path
+const treeSpots = [[-20, 14], [-24, -6], [-17, -16], [18, -15], [24, 4], [21, 16], [-6, 18], [3, -19], [-30, 8], [30, -10]];
+for (const [tx, tz] of treeSpots) {
+  cyl(tx, -0.2, tz, 0.35, 0.45, 3, 0x7a5232);
+  ball(tx, 4.2, tz, 2.4, 0x4f9a4a);
+  ball(tx + 1, 3.4, tz + 0.6, 1.6, 0x5aab52);
+}
+
+// ---------- stairs ----------
+const STEP_COUNT = 16, RUN = 5;
+const STAIR_WOOD = 0xb07a48, STAIR_WALL = 0xd9cbb5;
+for (let i = 0; i < STEP_COUNT; i++) {
+  // flight A: ground → first floor, x 9.8..12, rising toward -z
+  box(9.8, 12, 0, (i + 1) * FH / STEP_COUNT, -(i + 1) * RUN / STEP_COUNT, -i * RUN / STEP_COUNT, i % 2 ? STAIR_WOOD : 0xa06c3c, { collide: false });
+  // flight B: first → second floor, x 7.5..9.6, rising toward +z
+  box(7.6, 9.6, FH - 0.2, FH + (i + 1) * FH / STEP_COUNT, -RUN + i * RUN / STEP_COUNT, -RUN + (i + 1) * RUN / STEP_COUNT, i % 2 ? STAIR_WOOD : 0xa06c3c, { collide: false });
+}
+surfaces.push({ x1: 9.7, x2: 12, z1: -RUN, z2: 0, ramp: true, h: (x, z) => FH * (-z) / RUN });
+surfaces.push({ x1: 7.5, x2: 9.7, z1: -RUN, z2: 0, ramp: true, h: (x, z) => FH + FH * (z + RUN) / RUN });
+box(9.6, 9.8, 0, 3 * FH, -RUN, 0, STAIR_WALL);           // wall between the two flights
+box(7.4, 7.6, 0, 3 * FH, -RUN, 0, STAIR_WALL);           // west wall of the stairwell
+box(7.6, 9.6, 0, FH - 0.2, -8, 0, WALL_COLORS[0]);       // ground-floor cupboard under flight B
+box(9.8, 12, 0, FH - 0.2, -8, -RUN, WALL_COLORS[0]);     // ground-floor block under the first landing
+wallX(0, 7.5, 12, 1);                                    // first floor: guard over the stair openings
+wallX(-RUN, 7.5, 9.7, 2);                                // second floor: guard at the bottom end of the hole
+// handrails
+box(11.9, 12, 0.9, 1.0, -RUN, 0, 0x6b4226, { collide: false });
+box(9.82, 9.9, FH + 0.9, FH + 1.0, -RUN, 0, 0x6b4226, { collide: false });
+
+// ================= GROUND FLOOR =================
+room("Hallway", 0, -12, 12, 0, 2.4, 0xc9b79c);
+room("Living room", 0, -12, -2, 2.4, 8, 0xb98b5e);
+room("Kitchen", 0, -2, 12, 2.4, 8, 0xe4e0d6);
+room("Dining room", 0, -12, -4, -8, 0, 0xa8774c);
+room("Bathroom", 0, -4, 1, -8, 0, 0xbfe0e8);
+room("Study", 0, 1, 7.5, -8, 0, 0x8c6a4f);
+room("Staircase", 0, 7.5, 12, -8, 0, 0, { light: false, plane: false });
+wallX(0, -12, 7.5, 0, [-8, -1.5, 4]);
+wallX(2.4, -12, 12, 0, [-7, 4, 10.6]);
+wallZ(-4, -8, 0, 0);
+wallZ(1, -8, 0, 0);
+wallZ(-2, 2.4, 8, 0, [5.2]);
+
+// living room
+F(0, -7, 7.35, 3.6, 0.9, 0.45, 0x7a4cc2);               // sofa seat
+F(0, -7, 7.75, 3.6, 0.3, 0.95, 0x6a3fae, 0, false);     // sofa back
+F(0, -9, 7.3, 0.3, 1, 0.7, 0x6a3fae, 0, false);
+F(0, -5, 7.3, 0.3, 1, 0.7, 0x6a3fae, 0, false);
+F(0, -7, 2.8, 3, 0.5, 0.55, 0x4a3422);                  // TV stand
+F(0, -7, 2.75, 2.4, 0.08, 1.3, 0x151515, 0.6, false);   // TV
+F(0, -7, 2.7, 2.2, 0.02, 1.1, 0x2b4a6b, 0.7, false);
+F(0, -7, 5.2, 1.8, 0.9, 0.45, 0x8b5a2b);                // coffee table
+F(0, -7, 5.2, 5, 3.2, 0.01, 0xd65f5f, 0.02, false);     // rug
+cyl(-11.3, 0, 7.3, 0.3, 0.22, 0.6, 0xc06030);           // plant pot
+ball(-11.3, 1.1, 7.3, 0.55, 0x2f8f46);
+F(0, -11.6, 4, 0.5, 1.6, 2, 0x6b4a2a);                  // bookshelf
+
+// kitchen
+F(0, 3, 7.6, 9, 0.8, 0.95, 0xece6d8);                   // counter
+F(0, 3, 7.6, 9, 0.85, 0.05, 0x5a5a5a, 0.95, false);     // worktop
+F(0, 8.3, 7.5, 1, 0.9, 2.1, 0xdfe6ea);                  // fridge
+F(0, -0.5, 7.6, 0.8, 0.8, 0.02, 0x222222, 0.97, false); // hob
+F(0, 3, 5, 3, 1.2, 0.95, 0xc9a46b);                     // island
+F(0, 9.5, 4.5, 1.6, 1.6, 0.75, 0x9b6b3d);               // table
+for (const [cx, cz] of [[8.4, 4.5], [10.6, 4.5]]) F(0, cx, cz, 0.45, 0.45, 0.45, 0x6b4226);
+F(0, -1.6, 3.4, 0.5, 1.6, 2.2, 0xd9cfbf);               // tall cupboard
+
+// dining room
+F(0, -8, -4, 3, 1.4, 0.75, 0x7b4a22);                   // table
+for (const [cx, cz] of [[-9, -5.1], [-7, -5.1], [-9, -2.9], [-7, -2.9]]) F(0, cx, cz, 0.5, 0.5, 0.45, 0x5a3418);
+F(0, -11.6, -4, 0.6, 2, 1.8, 0x5a3a1e);                 // cabinet
+cyl(-8, 0.75, -4, 0.12, 0.08, 0.3, 0x3d7bd9);           // vase
+ball(-8, 1.15, -4, 0.15, 0xff7aa2);
+
+// bathroom
+F(0, -1.5, -7.2, 3, 1.2, 0.6, 0xf5f7fa);                // bathtub
+F(0, -1.5, -7.2, 2.6, 0.9, 0.02, 0x8fd3ea, 0.59, false);
+F(0, 0.4, -3, 0.5, 0.7, 0.45, 0xffffff);                // toilet
+F(0, 0.65, -3, 0.15, 0.6, 0.5, 0xffffff, 0.45, false);
+F(0, -3.6, -3, 0.5, 0.8, 0.85, 0xffffff);               // sink
+F(0, -3.95, -3, 0.04, 0.7, 0.9, 0xcfe8f5, 1.2, false);  // mirror
+
+// study
+F(0, 4, -7.3, 2.4, 0.9, 0.75, 0x6b4423);                // desk
+F(0, 4, -7.5, 0.7, 0.08, 0.45, 0x151515, 0.75, false);  // monitor
+F(0, 4, -6.3, 0.55, 0.55, 0.5, 0x333a44);               // chair
+F(0, 7.1, -4, 0.5, 2.6, 2.2, 0x5c3b1e);                 // bookshelf
+for (let i = 0; i < 4; i++) F(0, 6.8, -4, 0.06, 2.4, 0.03, 0x3d2612, 0.5 + i * 0.45, false);
+F(0, 2, -6.5, 1, 1, 0.5, 0x2e6b5a);                     // armchair
+
+// ================= FIRST FLOOR =================
+room("Hallway", 1, -12, 12, 0, 2.4, 0xc9b79c);
+room("Bedroom", 1, -12, -3, 2.4, 8, 0x9fb7d9);
+room("Kids room", 1, -3, 5, 2.4, 8, 0xf6d77a);
+room("Bathroom", 1, 5, 12, 2.4, 8, 0xc5e6e0);
+room("Master bedroom", 1, -12, 0, -8, 0, 0xc9a27e);
+room("Laundry", 1, 0, 5.5, -8, 0, 0xd9d9d9);
+room("Corridor", 1, 5.5, 7.5, -8, 0, 0xc9b79c, { light: false });
+room("Stair landing", 1, 7.5, 12, -8, -5, 0xc9b79c);
+wallX(0, -12, 5.5, 1, [-6, 2.5]);
+wallX(2.4, -12, 12, 1, [-7.5, 1, 8.5]);
+wallZ(-3, 2.4, 8, 1);
+wallZ(5, 2.4, 8, 1);
+wallZ(0, -8, 0, 1);
+wallZ(5.5, -8, 0, 1);
+
+// bedroom
+F(1, -7.5, 6.8, 2.2, 2.4, 0.55, 0x5577cc);              // bed
+F(1, -7.5, 7.75, 1.8, 0.4, 0.15, 0xffffff, 0.55, false);// pillow
+F(1, -7.5, 7.95, 2.2, 0.1, 1.2, 0x4a3422, 0, false);    // headboard
+F(1, -11.5, 4.2, 0.8, 2, 2.2, 0x8b5a2b);                // wardrobe
+F(1, -9.2, 7.5, 0.6, 0.5, 0.55, 0x8b5a2b);              // nightstand
+F(1, -5.4, 3.2, 1.6, 0.6, 0.75, 0xa0784c);              // desk
+
+// kids room
+F(1, 0, 7.2, 2.2, 1.4, 0.5, 0xe84c3d);                  // lower bunk
+F(1, 0, 7.2, 2.2, 1.4, 0.25, 0x3d8fe8, 1.5, false);     // upper bunk
+for (const [cx, cz] of [[-1.05, 6.55], [1.05, 6.55]]) F(1, cx, cz, 0.1, 0.1, 2, 0xffffff, 0, false);
+F(1, 3.8, 3.5, 1, 0.7, 0.6, 0xff7043);                  // toy box
+for (const [cx, cz, c] of [[2.2, 4.2, 0x4caf50], [2.5, 4.6, 0x2196f3], [2.1, 4.9, 0xffeb3b]]) F(1, cx, cz, 0.3, 0.3, 0.3, c, 0, false);
+F(1, 0, 4.8, 3, 2.4, 0.01, 0x9be08f, 0.02, false);      // play mat
+ball(-2.2, 3.35, 3.2, 0.2, 0xff4081);                    // ball
+
+// first-floor bathroom
+F(1, 11, 7, 1.6, 1.6, 0.1, 0xf0f4f7);                   // shower tray
+F(1, 10.2, 7, 0.05, 1.6, 2.1, 0xbfe8ff, 0.1, false);    // glass
+F(1, 6, 7.4, 0.7, 0.6, 0.85, 0xffffff);                 // sink
+F(1, 8, 7.5, 0.5, 0.7, 0.45, 0xffffff);                 // toilet
+
+// master bedroom
+F(1, -6, -6.6, 2.8, 2.6, 0.6, 0xc0392b);                // big bed
+F(1, -6, -7.6, 2.4, 0.45, 0.15, 0xffffff, 0.6, false);
+F(1, -6, -7.95, 2.8, 0.1, 1.4, 0x4a3422, 0, false);
+F(1, -1, -4, 0.6, 1.8, 1.0, 0x6d4c41);                  // dresser
+F(1, -10.5, -2, 1, 1, 0.5, 0xd4a373);                   // armchair
+F(1, -8.6, -7.5, 0.6, 0.5, 0.55, 0x6d4c41);             // nightstand
+
+// laundry
+F(1, 1, -7.4, 0.8, 0.8, 0.9, 0xf3f3f3);                 // washer
+cyl(1, FH + 0.4, -6.99, 0.25, 0.25, 0.02, 0x6aa8d0).rotation.x = Math.PI / 2;
+F(1, 2, -7.4, 0.8, 0.8, 0.9, 0xe6e6e6);                 // dryer
+F(1, 4.6, -7.6, 1.6, 0.5, 2, 0xbca07a);                 // shelf
+cyl(3.2, FH, -5.5, 0.35, 0.3, 0.45, 0xc8a26e);          // basket
+
+// corridor
+cyl(6.5, FH, -3, 0.25, 0.2, 0.5, 0xc06030);
+ball(6.5, FH + 0.95, -3, 0.45, 0x2f8f46);
+
+// ================= SECOND FLOOR =================
+room("Hallway", 2, -12, 12, 0, 2.4, 0xc9b79c);
+room("Game room", 2, -12, -2, 2.4, 8, 0x6d5a8c);
+room("Library", 2, -2, 7.5, 2.4, 8, 0x8b5e3c);
+room("Observatory", 2, 7.5, 12, 2.4, 8, 0x2f3b5c);
+room("Attic", 2, -12, 0, -8, 0, 0xa38c6d);
+room("Art studio", 2, 0, 7.5, -8, 0, 0xe8e0d0);
+room("Reading nook", 2, 9.7, 12, -5, 0, 0xb48a64, { light: false });
+room("Reading nook", 2, 7.5, 12, -8, -5, 0xb48a64);
+wallX(0, -12, 7.5, 2, [-6, 3.5]);
+wallX(2.4, -12, 12, 2, [-7, 2.5, 9.5]);
+wallZ(0, -8, 0, 2);
+wallZ(7.5, -8, -5, 2);
+wallZ(-2, 2.4, 8, 2);
+wallZ(7.5, 2.4, 8, 2);
+
+// game room
+F(2, -7, 5.2, 3, 1.6, 0.8, 0x6b4226);                   // pool table
+F(2, -7, 5.2, 2.7, 1.3, 0.05, 0x1e7d32, 0.8, false);
+for (const [bx, bz, c] of [[-7.6, 5, 0xffffff], [-6.5, 5.4, 0xff5252], [-6.3, 4.9, 0xffeb3b]]) ball(bx, 2 * FH + 0.9, bz, 0.05, c);
+F(2, -11.4, 7.3, 0.8, 0.8, 1.8, 0x9c27b0);              // arcade machine
+F(2, -11.4, 6.9, 0.6, 0.02, 0.5, 0x00e5ff, 1.1, false);
+ball(-4, 2 * FH + 0.3, 6.6, 0.45, 0xff9800);            // beanbag
+F(2, -11.6, 3.5, 0.4, 1.8, 1.2, 0x222222, 0.6, false);  // dart board wall
+
+// library
+F(2, 2.5, 7.7, 9, 0.5, 2.6, 0x5d4037);                  // big shelf
+for (let i = 0; i < 5; i++) F(2, 2.5, 7.45, 8.6, 0.05, 0.03, 0x3e2723, 0.4 + i * 0.5, false);
+for (let i = 0; i < 26; i++) F(2, -1.6 + i * 0.33, 7.5, 0.2, 0.3, 0.38, [0xc62828, 0x1565c0, 0x2e7d32, 0xf9a825, 0x6a1b9a][i % 5], 0.45 + (i % 4) * 0.5, false);
+F(2, 2.5, 4.8, 2, 1, 0.75, 0x8d6e63);                   // reading table
+cyl(-1, 2 * FH, 3.5, 0.06, 0.2, 0.7, 0x5d4037);         // globe stand
+ball(-1, 2 * FH + 1, 3.5, 0.3, 0x2b7bd9);
+
+// observatory
+cyl(9.6, 2 * FH, 5.6, 0.05, 0.3, 1.0, 0x444444);
+const scope = cyl(9.6, 2 * FH + 1.2, 5.6, 0.12, 0.18, 1.4, 0xdddddd);
+scope.rotation.z = 0.8;
+F(2, 11.2, 3.4, 1.2, 1.4, 0.45, 0x3f51b5);              // couch
+for (let i = 0; i < 20; i++) ball(7.8 + Math.random() * 4, 2 * FH + 2.95, 2.6 + Math.random() * 5.2, 0.03, 0xffffff, 0xffffcc); // ceiling stars
+
+// attic
+for (const [cx, cz, s] of [[-10.6, -6.6, 1], [-9.4, -6.8, 0.8], [-10.4, -5.4, 0.7], [-3, -1.2, 0.9], [-2, -1.2, 0.6]]) F(2, cx, cz, s, s, s, 0xc19a6b);
+F(2, -6, -7.3, 1.4, 0.8, 0.5, 0x6d4c41);                // old trunk
+F(2, -6, -7.3, 1.45, 0.85, 0.06, 0xc9a227, 0.25, false);
+F(2, -2, -6, 1, 1, 0.5, 0x8b5a2b);                      // rocking chair seat
+F(2, -2, -6.45, 1, 0.1, 1, 0x8b5a2b, 0, false);
+F(2, -9, -2, 1.2, 0.2, 1.8, 0x9e9e9e);                  // old mirror
+
+// art studio
+F(2, 3, -7.2, 1.6, 0.8, 0.8, 0xd7ccc8);                 // paint table
+for (const [px, c] of [[2.5, 0xe53935], [2.9, 0x1e88e5], [3.3, 0xfdd835]]) cyl(px, 2 * FH + 0.8, -7.2, 0.08, 0.08, 0.12, c);
+F(2, 5.5, -4.5, 0.1, 0.1, 1.6, 0x8d6e63, 0, false);     // easel
+F(2, 5.5, -4.4, 1.2, 0.05, 0.9, 0xffffff, 0.8, false);  // canvas
+F(2, 5.5, -4.37, 1.0, 0.02, 0.7, 0x80cbc4, 0.9, false);
+F(2, 1.5, -1.5, 1.2, 0.6, 0.6, 0xff8a65);               // stool / box
+
+// reading nook
+ball(11, 2 * FH + 0.35, -2.5, 0.5, 0x26a69a);           // beanbag
+F(2, 9, -7.4, 1.6, 0.6, 1.2, 0x5d4037);                 // little shelf
+
+// ================= movement & collision =================
+const R = 0.3, EYE = 1.6, BODY = 1.7, STEP = 0.55;
+const player = { x: -9.5, z: 1.2, feet: 0, vy: 0, yaw: -Math.PI / 2, pitch: 0 };
+
+function blocked(x, z, feet) {
+  for (const c of colliders) {
+    if (c.y1 < feet + BODY && c.y2 > feet + 0.4 &&
+        x + R > c.x1 && x - R < c.x2 && z + R > c.z1 && z - R < c.z2) return true;
+  }
+  return false;
+}
+
+function groundAt(x, z, feet) {
+  let best = -Infinity, onRamp = false;
+  for (const s of surfaces) {
+    if (x < s.x1 || x > s.x2 || z < s.z1 || z > s.z2) continue;
+    const y = s.h(x, z);
+    if (y <= feet + STEP && y > best) { best = y; onRamp = !!s.ramp; }
+  }
+  return { y: best === -Infinity ? feet : best, onRamp };
+}
+
+const keys = {};
+let onRamp = false;
+
+function movePlayer(dt) {
+  let forward = 0, strafe = 0;
+  if (keys.KeyW || keys.ArrowUp) forward += 1;
+  if (keys.KeyS || keys.ArrowDown) forward -= 1;
+  if (keys.KeyD) strafe += 1;
+  if (keys.KeyA) strafe -= 1;
+  if (keys.ArrowLeft) player.yaw += 2.2 * dt;
+  if (keys.ArrowRight) player.yaw -= 2.2 * dt;
+  forward += touchMove.forward;
+  strafe += touchMove.strafe;
+  const len = Math.hypot(forward, strafe);
+  if (len > 1) { forward /= len; strafe /= len; }
+  const speed = keys.ShiftLeft || keys.ShiftRight ? 5.5 : 3.2;
+  const sin = Math.sin(player.yaw), cos = Math.cos(player.yaw);
+  const dx = (-sin * forward + cos * strafe) * speed * dt;
+  const dz = (-cos * forward - sin * strafe) * speed * dt;
+  if (!blocked(player.x + dx, player.z, player.feet)) player.x += dx;
+  if (!blocked(player.x, player.z + dz, player.feet)) player.z += dz;
+
+  const ground = groundAt(player.x, player.z, player.feet);
+  onRamp = ground.onRamp;
+  if (player.feet - ground.y > 0.6) {
+    player.vy -= 22 * dt;
+    player.feet = Math.max(ground.y, player.feet + player.vy * dt);
+    if (player.feet === ground.y) player.vy = 0;
+  } else {
+    player.feet = ground.y;
+    player.vy = 0;
+  }
+}
+
+function currentPlace() {
+  if (onRamp) return "Stairs";
+  const floor = Math.max(0, Math.min(2, Math.round(player.feet / FH)));
+  const r = rooms.find(rm => rm.floor === floor && player.x >= rm.x1 && player.x <= rm.x2 && player.z >= rm.z1 && player.z <= rm.z2);
+  return FLOOR_NAMES[floor] + (r ? " · " + r.name : "");
+}
+
+// ================= hidden things =================
+function part(group, geometry, color, emissive, x, y, z) {
+  const m = new THREE.Mesh(geometry, mat(color, emissive));
+  m.position.set(x, y, z);
+  group.add(m);
+  return m;
+}
+const GOLD = 0xffc83d, GOLD_GLOW = 0x664400;
+
+const ITEM_TYPES = [
+  { id: "key", name: "Golden Key", emoji: "🔑", build: g => {
+    part(g, new THREE.TorusGeometry(0.1, 0.035, 10, 24), GOLD, GOLD_GLOW, -0.14, 0.2, 0);
+    part(g, new THREE.BoxGeometry(0.3, 0.05, 0.05), GOLD, GOLD_GLOW, 0.08, 0.2, 0);
+    part(g, new THREE.BoxGeometry(0.04, 0.09, 0.05), GOLD, GOLD_GLOW, 0.19, 0.15, 0);
+    part(g, new THREE.BoxGeometry(0.04, 0.07, 0.05), GOLD, GOLD_GLOW, 0.11, 0.16, 0);
+  } },
+  { id: "duck", name: "Rubber Duck", emoji: "🦆", build: g => {
+    part(g, new THREE.SphereGeometry(0.15, 20, 14), 0xffd400, 0x332a00, 0, 0.13, 0).scale.set(1.3, 0.9, 1);
+    part(g, new THREE.SphereGeometry(0.09, 20, 14), 0xffd400, 0x332a00, 0.12, 0.3, 0);
+    part(g, new THREE.ConeGeometry(0.04, 0.09, 12), 0xff8a00, 0, 0.22, 0.29, 0).rotation.z = -Math.PI / 2;
+    part(g, new THREE.SphereGeometry(0.015, 8, 6), 0x111111, 0, 0.17, 0.33, 0.06);
+    part(g, new THREE.SphereGeometry(0.015, 8, 6), 0x111111, 0, 0.17, 0.33, -0.06);
+  } },
+  { id: "teddy", name: "Teddy Bear", emoji: "🧸", build: g => {
+    part(g, new THREE.SphereGeometry(0.15, 20, 14), 0x9a6233, 0x1a0e05, 0, 0.15, 0);
+    part(g, new THREE.SphereGeometry(0.11, 20, 14), 0x9a6233, 0x1a0e05, 0, 0.36, 0);
+    part(g, new THREE.SphereGeometry(0.045, 12, 8), 0x9a6233, 0, -0.08, 0.46, 0);
+    part(g, new THREE.SphereGeometry(0.045, 12, 8), 0x9a6233, 0, 0.08, 0.46, 0);
+    part(g, new THREE.SphereGeometry(0.045, 12, 8), 0xd9b38c, 0, 0, 0.34, 0.09);
+    part(g, new THREE.SphereGeometry(0.05, 12, 8), 0x9a6233, 0, -0.15, 0.2, 0.04);
+    part(g, new THREE.SphereGeometry(0.05, 12, 8), 0x9a6233, 0, 0.15, 0.2, 0.04);
+  } },
+  { id: "apple", name: "Red Apple", emoji: "🍎", build: g => {
+    part(g, new THREE.SphereGeometry(0.13, 20, 14), 0xd7261e, 0x330000, 0, 0.13, 0);
+    part(g, new THREE.CylinderGeometry(0.012, 0.012, 0.08, 6), 0x5a3a1e, 0, 0, 0.29, 0);
+    part(g, new THREE.BoxGeometry(0.08, 0.01, 0.04), 0x3a9a3a, 0, 0.05, 0.3, 0);
+  } },
+  { id: "watch", name: "Pocket Watch", emoji: "⏱️", build: g => {
+    part(g, new THREE.CylinderGeometry(0.13, 0.13, 0.05, 24), GOLD, GOLD_GLOW, 0, 0.16, 0).rotation.x = Math.PI / 2;
+    part(g, new THREE.CylinderGeometry(0.11, 0.11, 0.055, 24), 0xffffff, 0x222222, 0, 0.16, 0).rotation.x = Math.PI / 2;
+    part(g, new THREE.TorusGeometry(0.035, 0.012, 8, 16), GOLD, GOLD_GLOW, 0, 0.31, 0);
+    part(g, new THREE.BoxGeometry(0.012, 0.08, 0.06), 0x111111, 0, 0, 0.19, 0);
+    part(g, new THREE.BoxGeometry(0.06, 0.012, 0.06), 0x111111, 0, 0.025, 0.16, 0);
+  } },
+  { id: "crystal", name: "Blue Crystal", emoji: "💎", build: g => {
+    part(g, new THREE.OctahedronGeometry(0.15), 0x55d6ff, 0x1a6c88, 0, 0.26, 0).scale.set(1, 1.6, 1);
+  } },
+  { id: "camera", name: "Old Camera", emoji: "📷", build: g => {
+    part(g, new THREE.BoxGeometry(0.32, 0.2, 0.15), 0x262626, 0x080808, 0, 0.12, 0);
+    part(g, new THREE.CylinderGeometry(0.07, 0.07, 0.12, 20), 0x888888, 0x111111, 0, 0.12, 0.12).rotation.x = Math.PI / 2;
+    part(g, new THREE.CylinderGeometry(0.05, 0.05, 0.01, 20), 0x6ab7ff, 0x1a3a66, 0, 0.12, 0.185).rotation.x = Math.PI / 2;
+    part(g, new THREE.BoxGeometry(0.07, 0.05, 0.05), 0xffffff, 0x333333, 0.1, 0.25, 0);
+  } },
+  { id: "trophy", name: "Gold Trophy", emoji: "🏆", build: g => {
+    part(g, new THREE.BoxGeometry(0.2, 0.06, 0.2), 0x4a3422, 0, 0, 0.03, 0);
+    part(g, new THREE.CylinderGeometry(0.03, 0.03, 0.12, 10), GOLD, GOLD_GLOW, 0, 0.12, 0);
+    part(g, new THREE.CylinderGeometry(0.13, 0.05, 0.18, 20), GOLD, GOLD_GLOW, 0, 0.27, 0);
+    part(g, new THREE.TorusGeometry(0.05, 0.015, 8, 16), GOLD, GOLD_GLOW, 0.14, 0.28, 0);
+    part(g, new THREE.TorusGeometry(0.05, 0.015, 8, 16), GOLD, GOLD_GLOW, -0.14, 0.28, 0);
+  } },
+  { id: "robot", name: "Toy Robot", emoji: "🤖", build: g => {
+    part(g, new THREE.BoxGeometry(0.2, 0.2, 0.14), 0x9aa4ad, 0x111111, 0, 0.22, 0);
+    part(g, new THREE.BoxGeometry(0.15, 0.12, 0.12), 0xb8c2ca, 0x111111, 0, 0.39, 0);
+    part(g, new THREE.SphereGeometry(0.02, 8, 6), 0xff3333, 0xff0000, -0.035, 0.4, 0.06);
+    part(g, new THREE.SphereGeometry(0.02, 8, 6), 0xff3333, 0xff0000, 0.035, 0.4, 0.06);
+    part(g, new THREE.CylinderGeometry(0.008, 0.008, 0.08, 6), 0x555555, 0, 0, 0.49, 0);
+    part(g, new THREE.SphereGeometry(0.02, 8, 6), 0xffd400, 0x665500, 0, 0.54, 0);
+    part(g, new THREE.BoxGeometry(0.06, 0.12, 0.08), 0x6f7a83, 0, -0.05, 0.06, 0);
+    part(g, new THREE.BoxGeometry(0.06, 0.12, 0.08), 0x6f7a83, 0, 0.05, 0.06, 0);
+  } },
+  { id: "book", name: "Spell Book", emoji: "📕", build: g => {
+    part(g, new THREE.BoxGeometry(0.3, 0.08, 0.22), 0xa31f34, 0x220006, 0, 0.04, 0);
+    part(g, new THREE.BoxGeometry(0.28, 0.065, 0.2), 0xfff3d6, 0x222018, 0.01, 0.04, 0);
+    part(g, new THREE.OctahedronGeometry(0.035), GOLD, 0xaa7700, 0, 0.085, 0);
+  } },
+];
+
+// where things can hide: [floor, x, z, height of the surface it sits on]
+const SPOTS = [
+  [0, -7, 5.2, 0.45], [0, -10.8, 3.2, 0], [0, 3, 5, 0.95], [0, 9.5, 4.5, 0.75], [0, 0, 7.5, 1.0],
+  [0, -8, -4.4, 0.75], [0, -11.3, -7.3, 0], [0, -1.5, -7.2, 0.6], [0, -3.3, -1, 0],
+  [0, 4, -7.1, 0.75], [0, 2, -1, 0], [0, -11, 1.2, 0],
+  [1, -7.5, 5.9, 0.55], [1, -9.2, 7.5, 0.55], [1, 3.8, 3.5, 0.6], [1, 0, 6.9, 0.5], [1, 10.5, 3.5, 0],
+  [1, -6, -5.6, 0.6], [1, -1, -4, 1.0], [1, 1, -7.4, 0.9], [1, 4.5, -1, 0], [1, 6.5, -7.5, 0], [1, 11, -7, 0],
+  [2, -7, 5.2, 0.85], [2, -3, 7.5, 0], [2, 2.5, 4.8, 0.75], [2, 6.8, 3, 0], [2, 11, 7.3, 0],
+  [2, -6, -7.2, 0.5], [2, -11, -7.5, 0], [2, 3.6, -7.1, 0.8], [2, 6.8, -7.3, 0], [2, 11, -7, 0], [2, 11, -0.8, 0],
+];
+
+function roomOf(spot) {
+  const [floor, x, z] = spot;
+  const r = rooms.find(rm => rm.floor === floor && x >= rm.x1 && x <= rm.x2 && z >= rm.z1 && z <= rm.z2);
+  return floor + ":" + (r ? r.name : "?");
+}
+
+const haloTexture = (() => {
+  const c = document.createElement("canvas");
+  c.width = c.height = 64;
+  const g = c.getContext("2d");
+  const grad = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+  grad.addColorStop(0, "rgba(255,255,220,0.9)");
+  grad.addColorStop(0.4, "rgba(255,240,170,0.35)");
+  grad.addColorStop(1, "rgba(255,240,170,0)");
+  g.fillStyle = grad;
+  g.fillRect(0, 0, 64, 64);
+  return new THREE.CanvasTexture(c);
+})();
+
+const shuffle = arr => { for (let i = arr.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [arr[i], arr[j]] = [arr[j], arr[i]]; } return arr; };
+
+let hidden = [];   // { type, spot, group, inner, found, floorHint }
+
+function hideThings() {
+  for (const h of hidden) scene.remove(h.group);
+  const types = shuffle([...ITEM_TYPES]).slice(0, 5);
+  // one thing on every floor, then two more anywhere, never two in the same room
+  const chosen = [], usedRooms = new Set();
+  for (let floor = 0; floor < 3; floor++) {
+    const s = shuffle(SPOTS.filter(sp => sp[0] === floor))[0];
+    chosen.push(s); usedRooms.add(roomOf(s));
+  }
+  for (const s of shuffle([...SPOTS])) {
+    if (chosen.length === 5) break;
+    if (!usedRooms.has(roomOf(s))) { chosen.push(s); usedRooms.add(roomOf(s)); }
+  }
+  shuffle(chosen);
+  hidden = types.map((type, i) => {
+    const [floor, x, z, h] = chosen[i];
+    const group = new THREE.Group();
+    const inner = new THREE.Group();
+    type.build(inner);
+    inner.scale.setScalar(1.35);
+    group.add(inner);
+    const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: haloTexture, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true }));
+    halo.scale.set(1.1, 1.1, 1);
+    halo.position.y = 0.3;
+    group.add(halo);
+    group.position.set(x, floor * FH + h + 0.02, z);
+    group.rotation.y = Math.random() * Math.PI * 2;
+    scene.add(group);
+    return { type, floor, group, inner, halo, found: false, floorHint: false };
+  });
+  renderList();
+}
+
+function renderList() {
+  const ul = $("items");
+  ul.innerHTML = "";
+  for (const h of hidden) {
+    const li = document.createElement("li");
+    if (h.found) li.className = "done";
+    const hint = h.floorHint && !h.found ? `<span class="fl">${FLOOR_NAMES[h.floor]}</span>` : "";
+    li.innerHTML = `<span class="em">${h.type.emoji}</span><span>${h.type.name}${hint}</span><span class="check">${h.found ? "✓" : "○"}</span>`;
+    ul.appendChild(li);
+  }
+  $("count").textContent = `${hidden.filter(h => h.found).length}/${hidden.length}`;
+}
+
+// ================= sound =================
+let audioCtx = null;
+function audio() {
+  if (!audioCtx) { try { audioCtx = new (window.AudioContext || window.webkitAudioContext)(); } catch { audioCtx = null; } }
+  if (audioCtx && audioCtx.state === "suspended") audioCtx.resume();
+}
+function tone(freq, start, dur, type = "sine", vol = 0.12) {
+  if (!audioCtx) return;
+  const t0 = audioCtx.currentTime + start;
+  const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+  o.type = type; o.frequency.value = freq;
+  g.gain.setValueAtTime(0.0001, t0);
+  g.gain.exponentialRampToValueAtTime(vol, t0 + 0.02);
+  g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+  o.connect(g).connect(audioCtx.destination);
+  o.start(t0); o.stop(t0 + dur + 0.05);
+}
+const chime = () => { tone(784, 0, 0.3); tone(1046, 0.09, 0.4); tone(1318, 0.18, 0.5, "triangle", 0.08); };
+const fanfare = () => [523, 659, 784, 1046, 784, 1046].forEach((f, i) => tone(f, i * 0.14, 0.45, i % 2 ? "triangle" : "sine", 0.12));
+
+// ================= game flow =================
+let state = "title";       // title | play | paused | won
+let elapsed = 0, hintsUsed = 0, hadLock = false, toastTimer = 0;
+
+function showToast(text) {
+  $("toast").textContent = text;
+  $("toast").classList.add("show");
+  toastTimer = 2.6;
+}
+
+function formatTime(s) {
+  const m = Math.floor(s / 60), sec = Math.floor(s % 60);
+  return `${m}:${String(sec).padStart(2, "0")}`;
+}
+
+function lockPointer() {
+  if (isTouch) return;
+  try { const p = canvas.requestPointerLock(); if (p && p.catch) p.catch(() => {}); } catch {}
+}
+
+function startGame() {
+  audio();
+  Object.assign(player, { x: -9.5, z: 1.2, feet: 0, vy: 0, yaw: -Math.PI / 2, pitch: 0 });
+  elapsed = 0; hintsUsed = 0;
+  hideThings();
+  state = "play";
+  $("start").classList.add("hidden");
+  $("win").classList.add("hidden");
+  $("pause").classList.add("hidden");
+  $("hud").classList.remove("hidden");
+  if (isTouch) $("help").textContent = "Left side: drag to walk · Right side: drag to look · walk up to things to pick them up";
+  showToast("Find the 5 things on your list 👀");
+  lockPointer();
+}
+
+function pauseGame() {
+  if (state !== "play") return;
+  state = "paused";
+  $("pause").classList.remove("hidden");
+}
+
+function resumeGame() {
+  if (state !== "paused") return;
+  state = "play";
+  $("pause").classList.add("hidden");
+  lockPointer();
+}
+
+function collect(h) {
+  h.found = true;
+  scene.remove(h.group);
+  chime();
+  renderList();
+  const done = hidden.filter(x => x.found).length;
+  if (done === hidden.length) {
+    winGame();
+  } else {
+    showToast(`${h.type.emoji} Found the ${h.type.name}! ${done}/${hidden.length}`);
+  }
+}
+
+function winGame() {
+  state = "won";
+  fanfare();
+  if (document.pointerLockElement) document.exitPointerLock();
+  const time = Math.floor(elapsed);
+  let best = 0;
+  try { best = +localStorage.getItem("hiddenHomeBest") || 0; } catch {}
+  const isBest = !best || time < best;
+  if (isBest) { try { localStorage.setItem("hiddenHomeBest", String(time)); } catch {} }
+  $("winText").innerHTML = `You found all 5 things in <b>${formatTime(time)}</b>` +
+    (hintsUsed ? ` using ${hintsUsed} hint${hintsUsed === 1 ? "" : "s"}` : " with no hints") + ".<br>" +
+    (isBest ? "🏅 That's your best time!" : `Your best time is ${formatTime(best)}.`);
+  $("win").classList.remove("hidden");
+  $("hud").classList.add("hidden");
+  updateBestLine();
+}
+
+function useHint() {
+  if (state !== "play") return;
+  const next = hidden.find(h => !h.found && !h.floorHint);
+  if (!next) { showToast("You already have a hint for every thing left"); return; }
+  next.floorHint = true;
+  hintsUsed++;
+  renderList();
+  showToast(`💡 The ${next.type.name} is on the ${FLOOR_NAMES[next.floor].toLowerCase()}`);
+}
+
+function updateBestLine() {
+  let best = 0;
+  try { best = +localStorage.getItem("hiddenHomeBest") || 0; } catch {}
+  $("bestLine").textContent = best ? `Your best time: ${formatTime(best)}` : "Things hide in new places every game.";
+}
+
+$("startBtn").addEventListener("click", startGame);
+$("againBtn").addEventListener("click", startGame);
+$("resumeBtn").addEventListener("click", resumeGame);
+$("hintBtn").addEventListener("click", e => { e.stopPropagation(); useHint(); });
+if (isTouch) { $("keysDesktop").classList.add("hidden"); $("keysTouch").classList.remove("hidden"); $("hintBtn").textContent = "💡 Hint"; }
+updateBestLine();
+
+// ================= input =================
+window.addEventListener("keydown", e => {
+  if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space"].includes(e.code)) e.preventDefault();
+  keys[e.code] = true;
+  if (state === "play") {
+    if (e.code === "KeyH") useHint();
+    if (e.code === "KeyE") tryPickAimed();
+    if (e.code === "KeyP") pauseGame();
+  } else if (state === "paused" && (e.code === "KeyP" || e.code === "Enter")) resumeGame();
+});
+window.addEventListener("keyup", e => { keys[e.code] = false; });
+window.addEventListener("blur", () => { for (const k in keys) keys[k] = false; });
+
+document.addEventListener("pointerlockchange", () => {
+  if (document.pointerLockElement === canvas) hadLock = true;
+  else if (hadLock && state === "play") pauseGame();
+});
+
+const LOOK = 0.0022;
+function look(dx, dy, sensitivity) {
+  player.yaw -= dx * sensitivity;
+  player.pitch = Math.max(-1.45, Math.min(1.45, player.pitch - dy * sensitivity));
+}
+
+let dragging = false, lastX = 0, lastY = 0;
+canvas.addEventListener("mousedown", e => {
+  if (state !== "play") return;
+  if (document.pointerLockElement !== canvas) {
+    lockPointer();
+    dragging = true; lastX = e.clientX; lastY = e.clientY;
+  } else {
+    tryPickAimed();
+  }
+});
+window.addEventListener("mouseup", () => { dragging = false; });
+document.addEventListener("mousemove", e => {
+  if (state !== "play") return;
+  if (document.pointerLockElement === canvas) look(e.movementX, e.movementY, LOOK);
+  else if (dragging) { look(e.clientX - lastX, e.clientY - lastY, 0.005); lastX = e.clientX; lastY = e.clientY; }
+});
+
+// touch: left half = walk joystick, right half = look
+const touchMove = { forward: 0, strafe: 0 };
+let moveTouch = null, lookTouch = null;
+canvas.addEventListener("touchstart", e => {
+  if (state !== "play") return;
+  e.preventDefault();
+  for (const t of e.changedTouches) {
+    if (t.clientX < window.innerWidth / 2 && !moveTouch) {
+      moveTouch = { id: t.identifier, x: t.clientX, y: t.clientY };
+      const joy = $("joy");
+      joy.style.left = t.clientX + "px"; joy.style.top = t.clientY + "px";
+      joy.style.setProperty("--jx", "0px"); joy.style.setProperty("--jy", "0px");
+      joy.classList.remove("hidden");
+    } else if (!lookTouch) {
+      lookTouch = { id: t.identifier, x: t.clientX, y: t.clientY };
+    }
+  }
+}, { passive: false });
+canvas.addEventListener("touchmove", e => {
+  e.preventDefault();
+  for (const t of e.changedTouches) {
+    if (moveTouch && t.identifier === moveTouch.id) {
+      const dx = Math.max(-50, Math.min(50, t.clientX - moveTouch.x));
+      const dy = Math.max(-50, Math.min(50, t.clientY - moveTouch.y));
+      touchMove.strafe = dx / 50;
+      touchMove.forward = -dy / 50;
+      $("joy").style.setProperty("--jx", dx * 0.6 + "px");
+      $("joy").style.setProperty("--jy", dy * 0.6 + "px");
+    } else if (lookTouch && t.identifier === lookTouch.id) {
+      look(t.clientX - lookTouch.x, t.clientY - lookTouch.y, 0.006);
+      lookTouch.x = t.clientX; lookTouch.y = t.clientY;
+    }
+  }
+}, { passive: false });
+function endTouch(e) {
+  for (const t of e.changedTouches) {
+    if (moveTouch && t.identifier === moveTouch.id) {
+      moveTouch = null; touchMove.forward = 0; touchMove.strafe = 0;
+      $("joy").classList.add("hidden");
+    }
+    if (lookTouch && t.identifier === lookTouch.id) lookTouch = null;
+  }
+}
+canvas.addEventListener("touchend", endTouch);
+canvas.addEventListener("touchcancel", endTouch);
+
+// ================= picking things up =================
+const raycaster = new THREE.Raycaster();
+raycaster.far = 3.5;
+const PICK_RADIUS = 1.6;
+
+function tryPickAimed() {
+  raycaster.setFromCamera(new THREE.Vector2(0, 0), camera);
+  const live = hidden.filter(h => !h.found);
+  const hits = raycaster.intersectObjects(live.map(h => h.inner), true);
+  if (!hits.length) return;
+  const h = live.find(x => hits[0].object.parent === x.inner || x.inner.getObjectById(hits[0].object.id));
+  if (h) collect(h);
+}
+
+function autoPickAndNearby() {
+  let nearest = Infinity;
+  for (const h of hidden) {
+    if (h.found) continue;
+    const dy = h.group.position.y - player.feet;
+    if (dy < -0.5 || dy > 1.8) continue;
+    const d = Math.hypot(h.group.position.x - player.x, h.group.position.z - player.z);
+    if (d < PICK_RADIUS) { collect(h); return; }
+    nearest = Math.min(nearest, d);
+  }
+  $("nearby").textContent = nearest < 4 ? "✨ something is very close…" : "";
+}
+
+// ================= loop =================
+const clock = new THREE.Clock();
+let titleAngle = 0, lastWhere = "";
+
+function frame() {
+  const dt = Math.min(0.05, clock.getDelta());
+
+  if (state === "title" || state === "won") {
+    titleAngle += dt * 0.12;
+    camera.position.set(Math.cos(titleAngle) * 36, 24, Math.sin(titleAngle) * 36);
+    camera.lookAt(0, 3, 0);
+  } else {
+    if (state === "play") {
+      elapsed += dt;
+      movePlayer(dt);
+      autoPickAndNearby();
+      $("timer").textContent = formatTime(elapsed);
+      const where = currentPlace();
+      if (where !== lastWhere) { $("where").textContent = where; lastWhere = where; }
+    }
+    camera.position.set(player.x, player.feet + EYE, player.z);
+    camera.rotation.set(player.pitch, player.yaw, 0);
+  }
+
+  for (const h of hidden) {
+    if (h.found) continue;
+    h.inner.rotation.y += dt * 1.2;
+    h.inner.position.y = Math.sin(performance.now() / 400 + h.group.position.x) * 0.04;
+    h.halo.material.opacity = 0.65 + Math.sin(performance.now() / 300) * 0.25;
+  }
+
+  if (toastTimer > 0) {
+    toastTimer -= dt;
+    if (toastTimer <= 0) $("toast").classList.remove("show");
+  }
+
+  renderer.render(scene, camera);
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+</script>
+</body>
+</html>
